@@ -26,6 +26,25 @@ class Graph {
 		this._nodes = new Map(); // contains all nodes in a map: (nodeIndex => node)
 		this._edges = new Map(); // adjacency list for each node: (nodeIndex => edges)
 
+		// Used by graph search algorithms to detect structural changes. The property is
+		// non-enumerable so it does not affect serialization or equality tests.
+
+		Object.defineProperty( this, '_revision', { value: 0, writable: true, enumerable: false } );
+
+	}
+
+	/**
+	* Increments the revision counter of this graph. Search algorithms can use it
+	* to invalidate cached data derived from the graph's topology.
+	*
+	* @return {Graph} A reference to this graph.
+	*/
+	_invalidate() {
+
+		this._revision ++;
+
+		return this;
+
 	}
 
 	/**
@@ -40,6 +59,8 @@ class Graph {
 
 		this._nodes.set( index, node );
 		this._edges.set( index, new Array() );
+
+		this._invalidate();
 
 		return this;
 
@@ -70,6 +91,8 @@ class Graph {
 			edges.push( oppositeEdge );
 
 		}
+
+		this._invalidate();
 
 		return this;
 
@@ -253,6 +276,8 @@ class Graph {
 
 		this._edges.delete( node.index );
 
+		this._invalidate();
+
 		return this;
 
 	}
@@ -298,6 +323,8 @@ class Graph {
 			}
 
 		}
+
+		this._invalidate();
 
 		return this;
 
@@ -360,6 +387,8 @@ class Graph {
 
 		this._nodes.clear();
 		this._edges.clear();
+
+		this._invalidate();
 
 		return this;
 

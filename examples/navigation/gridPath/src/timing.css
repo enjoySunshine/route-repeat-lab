@@ -1,0 +1,27 @@
+<style>
+
+	#timing {
+		position: fixed;
+		right: 16px;
+		bottom: 16px;
+		max-width: 320px;
+		padding: 10px 14px;
+		background-color: rgba( 0, 0, 0, 0.55 );
+		border: 1px solid rgba( 255, 255, 255, 0.15 );
+		border-radius: 6px;
+		color: #ffffff;
+		font-size: 13px;
+		line-height: 1.5;
+		text-align: right;
+		pointer-events: none;
+	}
+
+	#timing #rounds {
+		color: #9fd3ff;
+	}
+
+	#timing #median {
+		color: #ffd166;
+	}
+
+</style>

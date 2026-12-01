@@ -1,0 +1,232 @@
+<html lang="en">
+	<head>
+		<title>Yuka | Grid Path</title>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+		<link rel="stylesheet" type="text/css" href="../../lib/styles.css">
+		<link rel="stylesheet" type="text/css" href="./src/timing.css">
+	</head>
+<body>
+
+	<section id="info">
+		<p>
+			A 4x4 point grid, viewed from above. The shortest path from node 0 (bottom left)
+			to node 15 (top right) is drawn as a line and the seven visited points are labeled
+			with their node indices.
+		</p>
+	</section>
+
+	<section id="timing">
+		<p>
+			40x40 grid, path 0 &rarr; 1599, twenty searches:<br/>
+			before: 51.99 ms<br/>
+			now: <span id="median"></span>
+		</p>
+	</section>
+
+	<script type="module">
+
+		import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.109/build/three.module.js';
+
+		import { createPointGrid, findNodePath, measureRepeatedSearches } from './src/GridPath.js';
+
+		const gridSize = 4;
+		const largeGridSize = 40;
+		const longPathSource = 0;
+		const longPathTarget = largeGridSize * largeGridSize - 1;
+
+		let renderer, scene, camera;
+
+		init();
+
+		function init() {
+
+			scene = new THREE.Scene();
+			scene.background = new THREE.Color( 0x111820 );
+
+			// orthographic top down view: x points right, z (grid y) points up on screen
+
+			const aspect = window.innerWidth / window.innerHeight;
+			const viewSize = 4.75;
+
+			camera = new THREE.OrthographicCamera( - viewSize * aspect, viewSize * aspect, viewSize, - viewSize, 0.1, 100 );
+			camera.position.set( ( gridSize - 1 ) / 2, 10, ( gridSize - 1 ) / 2 );
+			camera.up.set( 0, 0, 1 );
+			camera.lookAt( ( gridSize - 1 ) / 2, 0, ( gridSize - 1 ) / 2 );
+
+			renderer = new THREE.WebGLRenderer( { antialias: true } );
+			renderer.setPixelRatio( window.devicePixelRatio );
+			renderer.setSize( window.innerWidth, window.innerHeight );
+			document.body.appendChild( renderer.domElement );
+
+			window.addEventListener( 'resize', onWindowResize, false );
+
+			// grid graph and path
+
+			const graph = createPointGrid( gridSize );
+			const path = findNodePath( graph, 0, gridSize * gridSize - 1 );
+
+			drawGridLines( gridSize );
+			drawPath( graph, path );
+			drawLabels( graph, path );
+
+			// timing of the long path on the large grid
+
+			const largeGraph = createPointGrid( largeGridSize );
+			const result = measureRepeatedSearches( largeGraph, longPathSource, longPathTarget, 20, 5 );
+
+			document.getElementById( 'median' ).textContent = result.median.toFixed( 2 ) + ' ms';
+
+			// the large path is verified as well: 79 points from 0 to 1599
+
+			const longPath = findNodePath( largeGraph, longPathSource, longPathTarget );
+			document.getElementById( 'timing' ).title = 'path length ' + longPath.length;
+
+			renderer.render( scene, camera );
+
+		}
+
+		function drawGridLines( size ) {
+
+			const positions = new Array();
+
+			for ( let i = 0; i < size - 1; i ++ ) {
+
+				const offset = i + 1;
+
+				positions.push( 0, 0.01, offset, size - 1, 0.01, offset );
+				positions.push( offset, 0.01, 0, offset, 0.01, size - 1 );
+
+			}
+
+			const geometry = new THREE.BufferGeometry();
+			geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( positions, 3 ) );
+
+			const material = new THREE.LineBasicMaterial( { color: 0x3b4a5c } );
+			const lines = new THREE.LineSegments( geometry, material );
+			scene.add( lines );
+
+			// points
+
+			const points = new Array();
+
+			for ( let y = 0; y < size; y ++ ) {
+
+				for ( let x = 0; x < size; x ++ ) {
+
+					points.push( x, 0.02, y );
+
+				}
+
+			}
+
+			const pointGeometry = new THREE.BufferGeometry();
+			pointGeometry.setAttribute( 'position', new THREE.Float32BufferAttribute( points, 3 ) );
+
+			const pointMaterial = new THREE.PointsMaterial( { color: 0x8fa3b8, size: 0.05, sizeAttenuation: false } );
+			scene.add( new THREE.Points( pointGeometry, pointMaterial ) );
+
+		}
+
+		function drawPath( graph, path ) {
+
+			const positions = new Array();
+
+			for ( let i = 0; i < path.length - 1; i ++ ) {
+
+				const fromNode = graph.getNode( path[ i ] );
+				const toNode = graph.getNode( path[ i + 1 ] );
+
+				positions.push( fromNode.position.x, 0.03, fromNode.position.z );
+				positions.push( toNode.position.x, 0.03, toNode.position.z );
+
+			}
+
+			const geometry = new THREE.BufferGeometry();
+			geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( positions, 3 ) );
+
+			const material = new THREE.LineBasicMaterial( { color: 0xffd166 } );
+			const line = new THREE.LineSegments( geometry, material );
+			scene.add( line );
+
+		}
+
+		function drawLabels( graph, path ) {
+
+			for ( let i = 0; i < path.length; i ++ ) {
+
+				const index = path[ i ];
+				const node = graph.getNode( index );
+
+				const canvas = document.createElement( 'canvas' );
+				canvas.width = 128;
+				canvas.height = 128;
+
+				const context = canvas.getContext( '2d' );
+				context.font = 'bold 64px Jura, sans-serif';
+				context.fillStyle = '#ffffff';
+				context.textAlign = 'center';
+				context.textBaseline = 'middle';
+				context.fillText( String( index ), 64, 64 );
+
+				const texture = new THREE.CanvasTexture( canvas );
+				texture.needsUpdate = true;
+
+				const material = new THREE.SpriteMaterial( { map: texture, depthTest: false } );
+				const sprite = new THREE.Sprite( material );
+
+				// offset label perpendicular to the path direction so it does not cover the line
+
+				let directionX = 0;
+				let directionZ = 0;
+
+				if ( i < path.length - 1 ) {
+
+					const next = graph.getNode( path[ i + 1 ] );
+					directionX = next.position.x - node.position.x;
+					directionZ = next.position.z - node.position.z;
+
+				} else {
+
+					const previous = graph.getNode( path[ i - 1 ] );
+					directionX = node.position.x - previous.position.x;
+					directionZ = node.position.z - previous.position.z;
+
+				}
+
+				const offset = 0.26;
+
+				sprite.position.set(
+					node.position.x - directionZ * offset,
+					0.1,
+					node.position.z + directionX * offset
+				);
+
+				sprite.scale.set( 0.42, 0.42, 1 );
+
+				scene.add( sprite );
+
+			}
+
+		}
+
+		function onWindowResize() {
+
+			const aspect = window.innerWidth / window.innerHeight;
+			const viewSize = 4.75;
+
+			camera.left = - viewSize * aspect;
+			camera.right = viewSize * aspect;
+			camera.top = viewSize;
+			camera.bottom = - viewSize;
+			camera.updateProjectionMatrix();
+
+			renderer.setSize( window.innerWidth, window.innerHeight );
+			renderer.render( scene, camera );
+
+		}
+
+	</script>
+
+</body>
+</html>
